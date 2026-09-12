@@ -7,6 +7,8 @@ import { store } from './redux/store';
 import CartSlide from './components/CartSlide';
 import WishListPopup from './components/WishListPopup';
 import SearchPopup from './search/SearchPopup';
+import AuthPopup from './components/AuthPopup';
+
 function MainLayout({ children }) {
   return (
     <>
@@ -14,6 +16,7 @@ function MainLayout({ children }) {
         <SearchPopup/>
         <WishListPopup />
         <CartSlide />
+        <AuthPopup />
         <Header />
         {children}
         <Footer />

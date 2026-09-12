@@ -7,10 +7,11 @@ import { menuData } from '../Data/menuData'
 import MegaMenu from './MegaMenu'
 import FurnitureMenu from './MenuGrid/FurnitureMenu'
 import Image from 'next/image'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { toggleCartSideBar } from '../../redux/Cartslice'
 import { togglePopup } from '../../redux/WishList'
 import { serchBoxPopup } from '../../redux/SearchSlice'
+import { openAuthModal } from '../../redux/AuthSlice'
 
 // Mobile Menu Component
 function MobileMenu() {
@@ -129,9 +130,15 @@ function MobileMenu() {
 
         {/* Bottom Links */}
         <div className="border-t border-[#7f351a] p-4 mt-4">
-          <Link href="/account" onClick={closeMenu} className="block py-2 hover:opacity-70 transition text-sm">
-            Account
-          </Link>
+          <button
+            onClick={() => {
+              closeMenu();
+              dispatch(openAuthModal('login'));
+            }}
+            className="w-full text-left block py-2 hover:opacity-70 transition text-sm text-white font-medium cursor-pointer"
+          >
+            Sign In / Account
+          </button>
           <Link href="/wishlist" onClick={closeMenu} className="block py-2 hover:opacity-70 transition text-sm">
             Wishlist
           </Link>
@@ -147,6 +154,7 @@ function MobileMenu() {
 // Header Component
 function Header() {
   const dispatch = useDispatch()
+  const { isAuthenticated, user } = useSelector((state) => state.auth)
   const message = [
     "Stay-In Season Sale",
     "Prepaid orders - Get 5% off with LIVING5",
@@ -242,9 +250,20 @@ function Header() {
               
                 <Heart size={18} className='sm:w-5 sm:h-5 hidden sm:block hover:opacity-70 text-white cursor-pointer' onClick={() => dispatch(togglePopup())} />
               
-              <Link href={"/account"} className='hidden sm:block hover:opacity-70 transition text-white'>
-                <User size={18} className='sm:w-5 sm:h-5' />
-              </Link>
+              {isAuthenticated ? (
+                <Link href={"/account"} className='hidden sm:block hover:opacity-70 transition text-white' title={`Logged in as ${user?.name || 'User'}`}>
+                  <User size={18} className='sm:w-5 sm:h-5 text-amber-400' />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => dispatch(openAuthModal('login'))}
+                  className='hidden sm:block hover:opacity-70 transition text-white cursor-pointer'
+                  title="Sign In / Register"
+                >
+                  <User size={18} className='sm:w-5 sm:h-5' />
+                </button>
+              )}
                 <Search size={18} className='sm:w-5 sm:h-5 hidden sm:block hover:opacity-70 transition text-white cursor-pointer' onClick={() => dispatch(serchBoxPopup())} />
               
               
