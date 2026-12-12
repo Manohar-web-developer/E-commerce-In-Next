@@ -1,9 +1,7 @@
-import React from 'react'
+import Wishlist from '../components/Wishlist'
 
-function page() {
-  return (
-    <div>Wishlist page</div>
-  )
+export const metadata = { title: 'Wishlist | Living Shapes' }
+
+export default function page() {
+  return <Wishlist />
 }
-
-export default page

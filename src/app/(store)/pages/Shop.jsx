@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import ProductCard from '../components/product/ProductCard';
 import { ListFilter, ChevronDown } from 'lucide-react';
-import axios from 'axios'
+import { getProducts } from '@/lib/storeApi'
 import FilterSidebar from '../components/layout/FilterSidebar';
 
 function Shop({ collection, params }) {
@@ -99,14 +99,11 @@ function Shop({ collection, params }) {
   useEffect(() => {
     if (!activeCollection) return;
 
-    axios.get(`https://livingshapes.in/collections/${activeCollection}/products.json`, {
-      params: {
-        view: "json",
-      }
-    })
-      .then((res) => {
-        setapiData(res.data.products);
+    getProducts({ collection: activeCollection })
+      .then((data) => {
+        setapiData(data.products || []);
       })
+      .catch(() => setapiData([]))
   }, [activeCollection])
 
   return (

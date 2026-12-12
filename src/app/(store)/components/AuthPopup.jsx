@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { closeAuthModal, setAuthMode, setAuthUser } from '../redux/AuthSlice';
 import { X, Mail, Lock, User, Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { apiMessage, loginCustomer, registerCustomer, requestPasswordOtp, resetPasswordWithOtp } from '@/lib/storeApi';
 
 export default function AuthPopup() {
   const dispatch = useDispatch();
@@ -19,6 +20,24 @@ export default function AuthPopup() {
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
+  // Forgot password: step 1 = email, step 2 = OTP + new password
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  // Start the forgot flow fresh every time it is opened
+  useEffect(() => {
+    if (authMode === 'forgot') {
+      setOtpSent(false);
+      setOtp('');
+    }
+  }, [authMode]);
 
   // Listen for Escape key
   useEffect(() => {
@@ -38,24 +57,38 @@ export default function AuthPopup() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleLoginSubmit = (e) => {
+  const publicUser = (u) => ({ id: u?._id, name: u?.name, email: u?.email });
+
+  const doLogin = async (loginEmail, loginPassword) => {
+    const data = await loginCustomer(loginEmail.trim(), loginPassword);
+    dispatch(setAuthUser({ user: publicUser(data.result), token: data.token }));
+  };
+
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) {
       showToast('Please fill in all fields', 'error');
       return;
     }
     setLoading(true);
-    setTimeout(() => {
+    try {
+      await doLogin(email, password);
+      setPassword('');
+    } catch (err) {
+      showToast(apiMessage(err, 'Invalid email or password'), 'error');
+    } finally {
       setLoading(false);
-      dispatch(setAuthUser({ name: email.split('@')[0], email }));
-      showToast('Welcome back! Successfully signed in.');
-    }, 1000);
+    }
   };
 
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     if (!name || !email || !password || !confirmPassword) {
       showToast('Please complete all required fields', 'error');
+      return;
+    }
+    if (password.length < 6) {
+      showToast('Password must be at least 6 characters', 'error');
       return;
     }
     if (password !== confirmPassword) {
@@ -67,26 +100,67 @@ export default function AuthPopup() {
       return;
     }
     setLoading(true);
-    setTimeout(() => {
+    try {
+      await registerCustomer({ name: name.trim(), email: email.trim(), password });
+      await doLogin(email, password); // sign in straight away
+      setPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      showToast(apiMessage(err, 'Could not create account'), 'error');
+    } finally {
       setLoading(false);
-      dispatch(setAuthUser({ name, email }));
-      showToast('Account created successfully!');
-    }, 1000);
+    }
   };
 
-  const handleForgotSubmit = (e) => {
-    e.preventDefault();
+  const sendOtp = async () => {
     if (!email) {
       showToast('Please enter your registered email address', 'error');
       return;
     }
     setLoading(true);
-    setTimeout(() => {
+    try {
+      const res = await requestPasswordOtp(email.trim());
+      setOtpSent(true);
+      setResendIn(60);
+      showToast(res.message || 'OTP sent to your email');
+    } catch (err) {
+      showToast(apiMessage(err, 'Could not send OTP'), 'error');
+    } finally {
       setLoading(false);
-      showToast(`Password reset link sent to ${email}`);
-      dispatch(setAuthMode('login'));
-    }, 1000);
+    }
   };
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    if (!otpSent) return sendOtp();
+
+    if (!/^\d{6}$/.test(otp)) {
+      showToast('Enter the 6-digit OTP from your email', 'error');
+      return;
+    }
+    if (password.length < 6) {
+      showToast('Password must be at least 6 characters', 'error');
+      return;
+    }
+    if (password !== confirmPassword) {
+      showToast('Passwords do not match', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      await resetPasswordWithOtp({ email: email.trim(), otp, newPassword: password });
+      await doLogin(email, password); // sign straight in with the new password
+      setOtp('');
+      setPassword('');
+      setConfirmPassword('');
+      setOtpSent(false);
+    } catch (err) {
+      showToast(apiMessage(err, 'Could not reset password'), 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   return (
     <div
@@ -431,12 +505,91 @@ export default function AuthPopup() {
                     type="email"
                     required
                     value={email}
+                    disabled={otpSent}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="w-full pl-10 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-sm text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#A45B38]/40 focus:border-[#A45B38] transition"
+                    className="w-full pl-10 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-sm text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#A45B38]/40 focus:border-[#A45B38] transition disabled:opacity-70"
                   />
                 </div>
+                {otpSent && (
+                  <div className="flex justify-between pt-1.5 text-[11px]">
+                    <button type="button" onClick={() => setOtpSent(false)} className="text-stone-500 hover:underline cursor-pointer">
+                      Change email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={sendOtp}
+                      disabled={resendIn > 0 || loading}
+                      className="text-[#A45B38] font-medium hover:underline cursor-pointer disabled:text-stone-400 disabled:no-underline"
+                    >
+                      {resendIn > 0 ? `Resend OTP in ${resendIn}s` : 'Resend OTP'}
+                    </button>
+                  </div>
+                )}
               </div>
+
+              {otpSent && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1.5 uppercase tracking-wider">
+                      OTP (sent to your email)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="••••••"
+                      className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-center text-xl tracking-[0.5em] font-semibold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#A45B38]/40 focus:border-[#A45B38] transition"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1.5 uppercase tracking-wider">
+                      New Password
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+                        <Lock size={17} />
+                      </div>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="At least 6 characters"
+                        autoComplete="new-password"
+                        className="w-full pl-10 pr-11 py-3 bg-stone-50 border border-stone-200 rounded-xl text-sm text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#A45B38]/40 focus:border-[#A45B38] transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-stone-400 cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1.5 uppercase tracking-wider">
+                      Confirm New Password
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+                        <Lock size={17} />
+                      </div>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Re-enter password"
+                        autoComplete="new-password"
+                        className="w-full pl-10 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-sm text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#A45B38]/40 focus:border-[#A45B38] transition"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               <button
                 type="submit"
@@ -446,7 +599,7 @@ export default function AuthPopup() {
                 {loading ? (
                   <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                 ) : (
-                  <span>Send Reset Instructions</span>
+                  <span>{otpSent ? 'Reset Password' : 'Send OTP'}</span>
                 )}
               </button>
 

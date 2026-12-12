@@ -9,10 +9,12 @@ import Review from './components/Review'
 import OrderSummary from './components/OrderSummary'
 import CheckoutSteps from './components/CheckoutSteps'
 import OrderConfirmation from './components/OrderConfirmation'
+import { clearCart } from '@/app/(store)/redux/Cartslice'
 
 function MainLayout() {
   const [step, setStep] = useState(1)
   const [data, setdata] = useState({})
+  const [placedOrder, setPlacedOrder] = useState(null)
   const dispatch = useDispatch()
   const router = useRouter()
 
@@ -31,7 +33,7 @@ function MainLayout() {
           {step == 1 && <Information setStep={setStep} setdata={setdata} data={data} />}
           {step == 2 && <Shipping setStep={setStep} setdata={setdata} data={data} />}
           {step == 3 && <Payment setStep={setStep} setdata={setdata} data={data} />}
-          {step == 4 && <Review setStep={setStep} data={data} />}
+          {step == 4 && <Review setStep={setStep} data={data} onPlaced={setPlacedOrder} />}
         </section>
         {step <= 4 && (
           <aside>
@@ -39,7 +41,7 @@ function MainLayout() {
           </aside>
         )}
       </main>
-        {step == 5 && <OrderConfirmation />}
+        {step == 5 && <OrderConfirmation order={placedOrder} />}
     </>
   )
 }

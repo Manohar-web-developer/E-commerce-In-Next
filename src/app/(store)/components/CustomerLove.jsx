@@ -1,10 +1,11 @@
 "use client"
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { getTestimonials } from "@/lib/storeApi";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import Image from "next/image";
 
-const testimonials = [
+const fallbackTestimonials = [
   {
     id: 1,
     name: "Kanika Pawar",
@@ -33,6 +34,28 @@ const testimonials = [
 
 function CustomerTestimonials() {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [testimonials, setTestimonials] = useState(fallbackTestimonials);
+
+  // Approved reviews from the admin panel (falls back to the built-in ones)
+  useEffect(() => {
+    getTestimonials()
+      .then((list) => {
+        if (list.length) {
+          setTestimonials(
+            list.map((t) => ({
+              id: t.id,
+              name: t.name,
+              rating: t.rating,
+              title: "",
+              image: t.image,
+              text: t.text,
+            }))
+          );
+          setCurrentIndex(0);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handlePrev = () => {
     setCurrentIndex((prev) => (prev === 0 ? testimonials.length - 1 : prev - 1));
@@ -75,13 +98,19 @@ function CustomerTestimonials() {
               
               {/* Image */}
               <div className="shrink-0 mx-auto sm:mx-0">
-                <Image
-                  src={current.image}
-                  alt={current.name}
-                  width={96}
-                  height={96}
-                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover shadow-sm"
-                />
+                {current.image ? (
+                  <Image
+                    src={current.image}
+                    alt={current.name}
+                    width={96}
+                    height={96}
+                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover shadow-sm"
+                  />
+                ) : (
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#f3efec] text-[#5c2707] flex items-center justify-center text-2xl font-semibold">
+                    {(current.name || "?").charAt(0).toUpperCase()}
+                  </div>
+                )}
               </div>
 
               {/* Name & Rating */}
@@ -90,7 +119,7 @@ function CustomerTestimonials() {
                   {current.name}
                 </h3>
                 <div className="flex gap-1 justify-center sm:justify-start">
-                  {[...Array(current.rating)].map((_, i) => (
+                  {[...Array(Math.max(0, Math.min(5, current.rating || 0)))].map((_, i) => (
                     <Star
                       key={i}
                       size={18}
@@ -102,9 +131,11 @@ function CustomerTestimonials() {
             </div>
 
             {/* Review Title */}
-            <h4 className="text-base sm:text-lg font-semibold text-gray-900 mb-4">
-              {current.title}
-            </h4>
+            {current.title && (
+              <h4 className="text-base sm:text-lg font-semibold text-gray-900 mb-4">
+                {current.title}
+              </h4>
+            )}
 
             {/* Review Text */}
             <div className="h-40 sm:h-48 overflow-y-auto pr-2 md:pr-4">

@@ -2,13 +2,15 @@
 import { useEffect, useState } from 'react';
 import ProductCard from '../../components/product/ProductCard';
 import { ListFilter, ChevronDown, X } from 'lucide-react';
-import axios from 'axios'
+import { getProducts } from '@/lib/storeApi'
 import FilterSidebar from '../../components/layout/FilterSidebar';
 import { useParams } from 'next/navigation';
 
 function Shop() {
   const {slug} = useParams();
   const [apiData, setapiData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [collectionTitle, setCollectionTitle] = useState('')
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [selected, setSelected] = useState('Most relevant')
   const [sortedProducts, setSortedProducts] = useState([]);
@@ -98,13 +100,17 @@ function Shop() {
 
   useEffect(() => {
   if(!slug) return;
-    axios.get(`https://livingshapes.in/collections/${slug}/products.json`)
-      .then((res) => {
-        setapiData(res.data.products);
+    setLoading(true)
+    getProducts({ collection: slug })
+      .then((data) => {
+        setapiData(data.products || []);
+        setCollectionTitle(data.collection?.title || '');
       })
       .catch((err) => {
         console.log(err)
+        setapiData([])
       })
+      .finally(() => setLoading(false))
   }, [slug])
 
  
@@ -122,6 +128,9 @@ function Shop() {
       <div className='w-full'>
         <div className='w-[90%] mx-auto mt-[60px]'>
 
+          {collectionTitle && (
+            <h1 className='text-2xl md:text-3xl font-thin mb-6'>{collectionTitle}</h1>
+          )}
           <div className='w-full flex justify-between items-center'>
             <div className='cursor-pointer flex items-center gap-1.5' onClick={() => setFilterShow(!FilterShow)}>
               <div className='text-md'>Filter</div>
@@ -206,6 +215,12 @@ function Shop() {
             </div>
 
             <div className='grid md:grid-cols-4 grid-cols-2 gap-x-5 mt-8 w-full'>
+              {loading && (
+                <p className='col-span-full text-center text-gray-500 py-20'>Loading products…</p>
+              )}
+              {!loading && FinalProducts.length === 0 && (
+                <p className='col-span-full text-center text-gray-500 py-20'>No products found.</p>
+              )}
               {FinalProducts.map((item) => (
                 <ProductCard key={item.id} product={item} />
               ))}

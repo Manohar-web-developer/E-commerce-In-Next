@@ -1,9 +1,7 @@
-import React from 'react'
+import Account from './components/Account'
 
-function page() {
-  return (
-    <div>Account page</div>
-  )
+export const metadata = { title: 'My Account | Living Shapes' }
+
+export default function page() {
+  return <Account />
 }
-
-export default page

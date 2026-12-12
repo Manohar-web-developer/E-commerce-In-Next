@@ -13,11 +13,10 @@ import { ArrowRight, ChevronLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
 function Payment({ setStep, setdata , data }) {
-  const [paymentMethod, setPaymentMethod] = useState('plus')
+  const [paymentMethod, setPaymentMethod] = useState(data?.paymentMode || 'plus')
   const handleChange = (value) => {
     setPaymentMethod(value)
-    setdata(prev => ({...prev, paymentMode: paymentMethod}))
-    console.log(data)
+    setdata(prev => ({...prev, paymentMode: value}))
 
     
    
@@ -39,6 +38,17 @@ function Payment({ setStep, setdata , data }) {
             className="w-full"
             defultvalue={'plus'}
           >
+            <FieldLabel htmlFor="razorpay-plan">
+              <Field orientation="horizontal" className='flex w-full items-start sm:items-end justify-between gap-3'>
+                <RadioGroupItem value="razorpay" id="razorpay-plan" className="mt-1 sm:mt-0 shrink-0" />
+                <FieldContent>
+                  <FieldTitle>Pay Online — UPI, Cards, Netbanking</FieldTitle>
+                  <FieldDescription>
+                    Secure payment by Razorpay. Order is confirmed as soon as you pay.
+                  </FieldDescription>
+                </FieldContent>
+              </Field>
+            </FieldLabel>
             <FieldLabel htmlFor="plus-plan">
               <Field orientation="horizontal" className='flex w-full items-start sm:items-end justify-between gap-3'>
                 <RadioGroupItem value="plus" id="plus-plan" className="mt-1 sm:mt-0 shrink-0" />
@@ -81,7 +91,7 @@ function Payment({ setStep, setdata , data }) {
             <button
               className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#5c2707] text-white font-thin font-montserrat px-6 py-3 rounded-lg cursor-pointer"
               type="submit"
-              onClick={() => setStep(4)}
+              onClick={() => { setdata(prev => ({ ...prev, paymentMode: paymentMethod })); setStep(4); }}
             >
               Continue to Review <ArrowRight size={16} />
             </button>

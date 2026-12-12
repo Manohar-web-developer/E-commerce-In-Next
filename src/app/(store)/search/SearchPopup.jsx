@@ -4,7 +4,7 @@ import { Search, X } from "lucide-react"
 import { InputGroup, InputGroupAddon, InputGroupInput, } from "@/components/ui/input-group"
 import { serchBoxPopup } from '../redux/SearchSlice';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
-import axios from 'axios';
+import { getProducts } from '@/lib/storeApi';
 import { Separator } from '@base-ui/react/separator';
 import Link from 'next/link';
 
@@ -18,9 +18,9 @@ function SearchPopup() {
     const dispatch = useDispatch();
 
     useEffect(() => {
-        axios.get('https://livingshapes.in/collections/all/products.json')
-            .then((res) => {
-                setProduct(res.data.products || []);
+        getProducts({ collection: 'all' })
+            .then((data) => {
+                setProduct(data.products || []);
             })
             .catch((err) => {
                 console.error("Failed to fetch products:", err);

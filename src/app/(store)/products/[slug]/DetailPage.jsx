@@ -1,7 +1,7 @@
 "use client";
-import axios from 'axios';
+import { getProduct } from '@/lib/storeApi';
 import { Heart, Star } from 'lucide-react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {Accordion, AccordionContent, AccordionItem, AccordionTrigger,} from "@/components/ui/accordion"
 import TrustDataHome from '../../components/TrustDataHome';
@@ -19,6 +19,7 @@ function DetailPage() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [qty, SetQty] = useState(1)
   const [relatedProducts, setRelatedProducts] = useState([]);
+  const [notFound, setNotFound] = useState(false);
 
   const QtyIncress = () => {
     SetQty((prev) => prev + 1)
@@ -29,32 +30,18 @@ function DetailPage() {
     }
   }
   useEffect(() => {
-    axios.get(`https://livingshapes.in/products/${slug}.json`)
-      .then((res) => {
-        setapiData(res.data.product)
-        setDisplayImage(res.data.product.image.src)
+    if (!slug) return;
+    getProduct(slug)
+      .then((data) => {
+        setapiData(data.product)
+        setDisplayImage(data.product.image?.src || null)
+        setRelatedProducts(data.related || [])
       })
       .catch((err) => {
         console.log(err);
+        setNotFound(true)
       })
   }, [slug])
-  useEffect(() => {
-    if (!apiData) return;
-
-    axios.get('https://livingshapes.in/collections/all/products.json?limit=250')
-      .then((res) => {
-        const filtered = res.data.products
-          .filter((item) =>
-            item.product_type == apiData.product_type
-          )
-          .slice(0, 4);
-
-
-        setRelatedProducts(filtered);
-
-      })
-      .catch((err) => console.log("Related products error:", err));
-  }, [apiData]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -117,8 +104,11 @@ function DetailPage() {
     {
       value: "item-1",
       trigger: "Description",
-      content:
-        "Crafted with high-quality polyresin this piece showcases sleek modern look, infusing your space with art and elegance Sienna Polyresin is crafted with peak modernity, the high quality Polyresin showcases the sculptures art of finesse. This product is manmade, with gentle care making each piece truly one of a kind! This craftsmanship ensure no two items are exactly alike, adding a personal touch to your decor.Please note: due to variations in screen displays across devices, the actual colors of the product may differ slightly from what you see on your screen.",
+      content: apiData?.body_html ? (
+        <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: apiData.body_html }} />
+      ) : (
+        apiData?.short_description || "—"
+      ),
     },
     {
       value: "item-2",
@@ -141,6 +131,7 @@ function DetailPage() {
   ]
 
   const dispatch = useDispatch();
+  const router = useRouter();
   const wishList = useSelector((state) => state.WishList.wishList);
 
   const isWishlisted = wishList.some((v) => v.id == apiData?.id)
@@ -148,6 +139,15 @@ function DetailPage() {
 
 
 
+
+  if (notFound) {
+    return (
+      <div className='w-full py-32 text-center'>
+        <h1 className='text-2xl font-thin'>Product not found</h1>
+        <p className='text-gray-500 mt-2'>This product may have been removed or is no longer available.</p>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -294,8 +294,8 @@ function DetailPage() {
             </div>
             {/*  Details Page Add To Cart And Buy Button */}
             <div className='pt-5 md:flex gap-4 hidden '>
-              <button className='text-center border border-[#3c1d04] bg-[#FAF7F6] px-15 py-4 cursor-pointer' onClick={() => dispatch(addToCart(apiData))}>Add To Cart</button>
-              <button className='text-center bg-[#3C1D04] text-white uppercase font-extralight px-15 py-4 cursor-pointer'>Buy It Now</button>
+              <button className='text-center border border-[#3c1d04] bg-[#FAF7F6] px-15 py-4 cursor-pointer' onClick={() => dispatch(addToCart({ ...apiData, qty }))}>Add To Cart</button>
+              <button className='text-center bg-[#3C1D04] text-white uppercase font-extralight px-15 py-4 cursor-pointer' onClick={() => { dispatch(addToCart({ ...apiData, qty })); router.push('/checkout'); }}>Buy It Now</button>
             </div>
             {/* Accordion */}
             <div className='pt-8'>
@@ -369,8 +369,8 @@ function DetailPage() {
 
       <div className='fixed bottom-0 border w-screen h-[60px] bg-white md:hidden'>
         <div className='p-3 w-full grid grid-cols-2 gap-4 '>
-          <button className='text-center border border-[#3c1d04] bg-[#FAF7F6] h-full py-1 cursor-pointer' onClick={() => dispatch(addToCart(apiData))}>Add To Cart</button>
-          <button className='text-center bg-[#3C1D04] text-white uppercase font-extralight h-full py-2 cursor-pointer'>Buy It Now</button>
+          <button className='text-center border border-[#3c1d04] bg-[#FAF7F6] h-full py-1 cursor-pointer' onClick={() => dispatch(addToCart({ ...apiData, qty }))}>Add To Cart</button>
+          <button className='text-center bg-[#3C1D04] text-white uppercase font-extralight h-full py-2 cursor-pointer' onClick={() => { dispatch(addToCart({ ...apiData, qty })); router.push('/checkout'); }}>Buy It Now</button>
         </div>
       </div>
       

@@ -3,19 +3,36 @@ import { Field, FieldDescription, FieldGroup, FieldLabel, } from "@/components/u
 import { InputGroup, InputGroupAddon, InputGroupInput, } from "@/components/ui/input-group"
 import { ArrowRight, ChevronLeft, Mail, Phone } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useDispatch, useSelector } from "react-redux"
+import { openAuthModal } from "@/app/(store)/redux/AuthSlice"
 
 function Information({setStep,setdata, data}) {
   const router = useRouter()
 
   const [error, setError] = useState([])
+  const dispatch = useDispatch()
+  const authUser = useSelector((state) => state.auth.user)
+  const [first = "", ...rest] = (authUser?.name || "").split(" ")
 
   const [formData, setFormData] = useState({
-    email: data?.info?.email || '',
-    firstName: data?.info?.firstName || '',
-    lastName: data?.info?.lastName || '',
+    email: data?.info?.email || authUser?.email || '',
+    firstName: data?.info?.firstName || first,
+    lastName: data?.info?.lastName || rest.join(' '),
     phone: data?.info?.phone || ''
   })
+  // Fill name/email once the logged-in customer is known (only empty fields)
+  useEffect(() => {
+    if (!authUser) return
+    const [f = "", ...r] = (authUser.name || "").split(" ")
+    setFormData((prev) => ({
+      ...prev,
+      email: prev.email || authUser.email || "",
+      firstName: prev.firstName || f,
+      lastName: prev.lastName || r.join(" "),
+    }))
+  }, [authUser])
+
   const submitForm = (e) => {
     const newError = [];
     if (formData.email.trim() == '') {
@@ -58,7 +75,11 @@ function Information({setStep,setdata, data}) {
       <div className=" w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 border">
         <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-0'>
           <h3>Contact Information </h3>
-          <p className='sm:pe-3 text-gray-400 text-sm'>Already Have an account? <span className='text-[#5C2707] cursor-pointer'>Log in</span></p>
+          {authUser ? (
+            <p className='sm:pe-3 text-gray-400 text-sm'>Logged in as <span className='text-[#5C2707]'>{authUser.email}</span></p>
+          ) : (
+            <p className='sm:pe-3 text-gray-400 text-sm'>Already Have an account? <span className='text-[#5C2707] cursor-pointer' onClick={() => dispatch(openAuthModal('login'))}>Log in</span></p>
+          )}
         </div>
         <div className="flex flex-col gap-5">
           <Field className="w-full pt-5">

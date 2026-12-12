@@ -1,5 +1,5 @@
 'use client'
-import React from 'react'
+import React, { useEffect } from 'react'
 import Footer from "./components/layout/Footer";
 import Header from "./components/layout/Header";
 import { Provider } from 'react-redux';
@@ -8,6 +8,15 @@ import CartSlide from './components/CartSlide';
 import WishListPopup from './components/WishListPopup';
 import SearchPopup from './search/SearchPopup';
 import AuthPopup from './components/AuthPopup';
+import { restoreAuth } from './redux/AuthSlice';
+
+// Restores the logged-in customer from cookies after the first render
+function AuthRestorer() {
+  useEffect(() => {
+    store.dispatch(restoreAuth())
+  }, [])
+  return null
+}
 
 function MainLayout({ children }) {
   return (
@@ -16,6 +25,7 @@ function MainLayout({ children }) {
         <SearchPopup/>
         <WishListPopup />
         <CartSlide />
+        <AuthRestorer />
         <AuthPopup />
         <Header />
         {children}

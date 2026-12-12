@@ -1,60 +1,34 @@
 'use client'
 import React, { useState } from 'react'
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { setCoupon } from '@/app/(store)/redux/Cartslice';
+import { apiMessage, validateCoupon } from '@/lib/storeApi';
 
 function OrderSummary() {
+    const dispatch = useDispatch()
     const cartItems = useSelector((state) => state.cart.cartItems)
+    const coupon = useSelector((state) => state.cart.coupon)
     const subTotal = cartItems.reduce((acc, curr) => acc + (curr.Quantity * curr.price), 0)
     const [showCoupon, setShowCoupon] = useState(false)
-    const [codeError, setCodeError] = useState(false)
+    const [codeError, setCodeError] = useState("")
     const [CodeValue, setCodeValue] = useState("")
-    const [discountAmount, setDiscountAmount] = useState(0)
-    const [couponApplied, setCouponApplied] = useState(false)
+    const [applying, setApplying] = useState(false)
+    const discountAmount = coupon?.discount || 0
 
-
-    const discountCodes = [
-        {
-            code: "WELCOME10",
-            type: "percentage",
-            value: 10
-        },
-        {
-            code: "FLAT200",
-            type: "flat",
-            value: 200
-        },
-        {
-            code: "FESTIVE25",
-            type: "percentage",
-            value: 25
-        }
-    ];
-
-    const applyCoupan = () => {
-
-        const matchCupon = discountCodes.find(
-            (code) => code.code.toLowerCase() === CodeValue.toLowerCase()
-        );
-
-        if (!matchCupon) {
-            setCodeError(true)
-            setDiscountAmount(0)
-            return
-        }
-
-        setCodeError(false)
-        setCouponApplied(true)
-
-        if (matchCupon.type === "flat") {
-
-            setDiscountAmount(matchCupon.value)
-
-        } else if (matchCupon.type === "percentage") {
-
-            setDiscountAmount(
-                (subTotal * matchCupon.value) / 100
-            )
-
+    // Coupons are created in the admin panel and checked by the backend
+    const applyCoupan = async () => {
+        if (!CodeValue.trim()) return
+        setApplying(true)
+        try {
+            const res = await validateCoupon(CodeValue.trim(), subTotal)
+            dispatch(setCoupon({ code: res.coupon.code, discount: res.discount }))
+            setCodeError("")
+            setShowCoupon(false)
+        } catch (err) {
+            dispatch(setCoupon(null))
+            setCodeError(apiMessage(err, "Invalid Code"))
+        } finally {
+            setApplying(false)
         }
     }
     return (
@@ -67,7 +41,7 @@ function OrderSummary() {
                     return (
                         <div className='pt-5 flex items-center gap-2' key={item.id}>
                             <div className='h-[50px] w-[50px] rounded-lg'>
-                                <img src={item.image.src} alt="" className='w-full h-full rounded-lg' />
+                                <img src={item.image?.src} alt="" className='w-full h-full rounded-lg' />
                             </div>
                             <div className='flex gap-2 w-full justify-between'>
                                 <div>
@@ -102,14 +76,15 @@ function OrderSummary() {
                                 <p className='text-green-600 font-bold'>
                                     - ₹ {Number(discountAmount).toLocaleString("en-IN")}
                                 </p>
+                                <p className='text-[11px] text-gray-500 text-right'>{coupon?.code}</p>
 
                                 <button
                                     className='text-red-500 text-[12px] cursor-pointer text-center'
                                     onClick={() => {
-                                        setDiscountAmount(0)
+                                        dispatch(setCoupon(null))
                                         setShowCoupon(false)
                                         setCodeValue("")
-                                        setCodeError(false)
+                                        setCodeError("")
                                     }}
                                 >
                                     Remove
@@ -127,14 +102,16 @@ function OrderSummary() {
                                 <div>
                                     <input
                                         type="text"
-                                        className='border px-2'
+                                        className='border px-2 uppercase'
+                                        value={CodeValue}
                                         onChange={(e) => setCodeValue(e.target.value)}
+                                        onKeyDown={(e) => e.key === 'Enter' && applyCoupan()}
                                     />
 
                                     {
                                         codeError && (
-                                            <p className='text-red-400 text-[12px] pt-1'>
-                                                Invalid Code
+                                            <p className='text-red-400 text-[12px] pt-1 max-w-[180px]'>
+                                                {codeError}
                                             </p>
                                         )
                                     }
@@ -143,8 +120,9 @@ function OrderSummary() {
                                 <button
                                     className='cursor-pointer uppercase border px-3 py-0.5 rounded-lg text-[14px]'
                                     onClick={applyCoupan}
+                                    disabled={applying}
                                 >
-                                    Apply
+                                    {applying ? '...' : 'Apply'}
                                 </button>
                             </div>
                         )
@@ -157,7 +135,7 @@ function OrderSummary() {
                     <p className='text-[12px] text-gray-400'>Including Taxs</p>
                 </div>
                 <div>
-                    <p className='font-bold text-xl'>₹ {Number(subTotal - discountAmount).toLocaleString("en-IN")}</p>
+                    <p className='font-bold text-xl'>₹ {Number(Math.max(subTotal - discountAmount, 0)).toLocaleString("en-IN")}</p>
                 </div>
             </div>
         </div>
